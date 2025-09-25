@@ -1,0 +1,392 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ================================
+// NEXTAUTH MODELS
+// ================================
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String  @map("user_id")
+  type              String
+  provider          String
+  providerAccountId String  @map("provider_account_id")
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique @map("session_token")
+  userId       String   @map("user_id")
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+// ================================
+// USER MANAGEMENT
+// ================================
+
+enum UserRole {
+  STUDENT
+  TEACHER
+  COORDINATOR
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime? @map("email_verified")
+  image         String?
+  googleId      String?   @unique @map("google_id")
+  role          UserRole  @default(STUDENT)
+
+  // NextAuth relations
+  accounts Account[]
+  sessions Session[]
+
+  // Course relations
+  teachingCourses Course[]      @relation("TeacherCourse")
+  enrollments     Enrollment[]
+  submissions     Submission[]
+
+  // Local data relations
+  attendanceRecords       AttendanceRecord[]
+  notificationPreferences NotificationPreferences?
+  notifications           Notification[]
+  activityLogs            ActivityLog[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([email])
+  @@index([googleId])
+  @@index([role])
+  @@map("users")
+}
+
+// ================================
+// GOOGLE CLASSROOM SYNC MODELS
+// ================================
+
+model Course {
+  id             String  @id @default(cuid())
+  name           String
+  section        String?
+  description    String? @db.Text
+  teacherId      String  @map("teacher_id")
+  classroomId    String  @unique @map("classroom_id")
+  enrollmentCode String? @map("enrollment_code")
+
+  // Relations
+  teacher     User         @relation("TeacherCourse", fields: [teacherId], references: [id])
+  enrollments Enrollment[]
+  assignments Assignment[]
+
+  // Local data relations
+  attendanceRecords AttendanceRecord[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([teacherId])
+  @@index([classroomId])
+  @@map("courses")
+}
+
+enum EnrollmentRole {
+  STUDENT
+  TEACHER
+  OWNER
+}
+
+model Enrollment {
+  id       String         @id @default(cuid())
+  userId   String         @map("user_id")
+  courseId String         @map("course_id")
+  role     EnrollmentRole @default(STUDENT)
+
+  // Relations
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([userId, courseId])
+  @@index([userId])
+  @@index([courseId])
+  @@map("enrollments")
+}
+
+model Assignment {
+  id          String    @id @default(cuid())
+  courseId    String    @map("course_id")
+  title       String
+  description String?   @db.Text
+  dueDate     DateTime? @map("due_date")
+  maxPoints   Float?    @map("max_points")
+  classroomId String    @map("classroom_id")
+
+  // Relations
+  course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  submissions Submission[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([courseId])
+  @@index([classroomId])
+  @@index([dueDate])
+  @@map("assignments")
+}
+
+enum SubmissionState {
+  NEW
+  CREATED
+  TURNED_IN
+  RETURNED
+  RECLAIMED_BY_STUDENT
+}
+
+model Submission {
+  id           String          @id @default(cuid())
+  assignmentId String          @map("assignment_id")
+  studentId    String          @map("student_id")
+  state        SubmissionState @default(NEW)
+  grade        Float?
+  late         Boolean         @default(false)
+  classroomId  String          @map("classroom_id")
+
+  // Relations
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student    User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([assignmentId, studentId])
+  @@index([assignmentId])
+  @@index([studentId])
+  @@index([classroomId])
+  @@index([state])
+  @@map("submissions")
+}
+
+// ================================
+// LOCAL COMPLEMENTARY DATA
+// ================================
+
+model AttendanceRecord {
+  id        String   @id @default(cuid())
+  studentId String   @map("student_id")
+  courseId  String   @map("course_id")
+  date      DateTime @db.Date
+  present   Boolean  @default(false)
+
+  // Relations
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course  Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([studentId, courseId, date])
+  @@index([studentId])
+  @@index([courseId])
+  @@index([date])
+  @@map("attendance_records")
+}
+
+model NotificationPreferences {
+  id            String  @id @default(cuid())
+  userId        String  @unique @map("user_id")
+  emailEnabled  Boolean @default(true) @map("email_enabled")
+  inAppEnabled  Boolean @default(true) @map("in_app_enabled")
+  pushEnabled   Boolean @default(false) @map("push_enabled")
+
+  // Configuraciones específicas por tipo
+  assignments   Boolean @default(true) // Notificaciones de nuevas tareas
+  grades        Boolean @default(true) // Notificaciones de calificaciones
+  reminders     Boolean @default(true) // Recordatorios de fechas límite
+  scheduleChanges Boolean @default(true) @map("schedule_changes") // Cambios en el calendario
+  riskAlerts    Boolean @default(true) @map("risk_alerts") // Alertas de estudiantes en riesgo
+
+  // Configuración de horarios
+  quietHours    Json?   @map("quiet_hours") @db.JsonB // {"start": "22:00", "end": "08:00"}
+  maxFrequency  String  @default("immediate") @map("max_frequency") // immediate, hourly, daily
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("notification_preferences")
+}
+
+enum NotificationType {
+  ASSIGNMENT_CREATED      // Nueva tarea asignada
+  ASSIGNMENT_DUE_SOON     // Fecha límite próxima (24h)
+  ASSIGNMENT_DUE_URGENT   // Fecha límite urgente (2h)
+  GRADE_PUBLISHED         // Calificación publicada
+  SCHEDULE_CHANGED        // Cambio en calendario
+  STUDENT_AT_RISK         // Estudiante en riesgo
+  SYNC_COMPLETED          // Sincronización completada
+  SYNC_FAILED             // Error de sincronización
+}
+
+enum NotificationStatus {
+  PENDING    // Pendiente de envío
+  SENT       // Enviada
+  DELIVERED  // Entregada (email/push)
+  READ       // Leída (in-app)
+  FAILED     // Falló el envío
+}
+
+model Notification {
+  id            String             @id @default(cuid())
+  userId        String             @map("user_id")
+  type          NotificationType
+  title         String
+  message       String             @db.Text
+  status        NotificationStatus @default(PENDING)
+
+  // Canales de notificación
+  emailSent     Boolean           @default(false) @map("email_sent")
+  inAppSent     Boolean           @default(false) @map("in_app_sent")
+  pushSent      Boolean           @default(false) @map("push_sent")
+
+  // Metadatos específicos del tipo
+  metadata      Json?             @db.JsonB
+
+  // Timestamps
+  scheduledFor  DateTime?         @map("scheduled_for")
+  sentAt        DateTime?         @map("sent_at")
+  readAt        DateTime?         @map("read_at")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@index([type])
+  @@index([status])
+  @@index([scheduledFor])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+model NotificationLog {
+  id              String   @id @default(cuid())
+  notificationId  String   @map("notification_id")
+  channel         String   // email, in_app, push
+  status          String   // sent, delivered, failed, read
+  errorMessage    String?  @map("error_message") @db.Text
+  providerResponse Json?   @map("provider_response") @db.JsonB
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([notificationId])
+  @@index([channel])
+  @@index([status])
+  @@map("notification_logs")
+}
+
+enum MetricType {
+  ASSIGNMENT_COMPLETION_RATE
+  ATTENDANCE_RATE
+  AVERAGE_GRADE
+  COURSE_ENGAGEMENT
+  SUBMISSION_TIMELINESS
+}
+
+model CustomMetric {
+  id           String     @id @default(cuid())
+  type         MetricType
+  value        Float
+  calculatedAt DateTime   @map("calculated_at")
+  metadata     Json?      @db.JsonB
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([type])
+  @@index([calculatedAt])
+  @@map("custom_metrics")
+}
+
+enum ActivityAction {
+  LOGIN
+  LOGOUT
+  VIEW_COURSE
+  VIEW_ASSIGNMENT
+  SUBMIT_ASSIGNMENT
+  GRADE_ASSIGNMENT
+  CREATE_COURSE
+  UPDATE_COURSE
+  DELETE_COURSE
+  EXPORT_DATA
+  SYNC_CLASSROOM
+}
+
+model ActivityLog {
+  id          String         @id @default(cuid())
+  userId      String         @map("user_id")
+  action      ActivityAction
+  description String?        @db.Text
+  timestamp   DateTime       @default(now())
+  metadata    Json?          @db.JsonB
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([action])
+  @@index([timestamp])
+  @@map("activity_logs")
+}

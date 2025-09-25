@@ -1,0 +1,120 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+@layer base {
+  :root {
+    /* Base colors */
+    --background: 0 0% 100%;
+    --foreground: 222.2 84% 4.9%;
+    --card: 0 0% 100%;
+    --card-foreground: 222.2 84% 4.9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222.2 84% 4.9%;
+
+    /* Cultivar Primary Green Theme */
+    --primary: 142 76% 36%; /* cultivar-600 */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 142 33% 85%; /* cultivar-100 */
+    --secondary-foreground: 142 84% 15%; /* cultivar-900 */
+
+    --muted: 210 40% 96%;
+    --muted-foreground: 215.4 16.3% 46.9%;
+
+    --accent: 142 69% 58%; /* cultivar-400 */
+    --accent-foreground: 142 84% 15%; /* cultivar-900 */
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 142 76% 36%; /* cultivar-600 */
+
+    --radius: 0.5rem;
+  }
+
+  .dark {
+    --background: 142 84% 2%; /* very dark cultivar */
+    --foreground: 142 33% 95%;
+    --card: 142 50% 3%;
+    --card-foreground: 142 33% 95%;
+    --popover: 142 50% 3%;
+    --popover-foreground: 142 33% 95%;
+
+    --primary: 142 69% 58%; /* cultivar-400 */
+    --primary-foreground: 142 84% 15%; /* cultivar-900 */
+
+    --secondary: 142 50% 10%;
+    --secondary-foreground: 142 33% 85%;
+
+    --muted: 142 50% 10%;
+    --muted-foreground: 142 33% 65%;
+
+    --accent: 142 76% 36%; /* cultivar-600 */
+    --accent-foreground: 142 33% 95%;
+
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 142 50% 15%;
+    --input: 142 50% 15%;
+    --ring: 142 69% 58%; /* cultivar-400 */
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+
+  /* Cultivar specific styling */
+  .cultivar-gradient {
+    @apply bg-gradient-to-br from-cultivar-400 via-cultivar-500 to-cultivar-600;
+  }
+
+  .cultivar-text-gradient {
+    @apply bg-gradient-to-r from-cultivar-600 to-cultivar-500 bg-clip-text text-transparent;
+  }
+
+  .cultivar-shadow {
+    box-shadow: 0 10px 25px -5px rgba(34, 197, 94, 0.1),
+                0 4px 6px -2px rgba(34, 197, 94, 0.05);
+  }
+
+  .cultivar-border {
+    @apply border-cultivar-200 dark:border-cultivar-800;
+  }
+}
+
+@layer components {
+  /* Custom scrollbar */
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(34 197 94 / 0.3) transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background-color: rgb(34 197 94 / 0.3);
+    border-radius: 3px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+    background-color: rgb(34 197 94 / 0.5);
+  }
+}
