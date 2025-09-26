@@ -9,11 +9,11 @@ export const authOptions: AuthOptions = {
   adapter: PrismaAdapter(prisma),
   providers: [
     GoogleProvider({
-      clientId: process.env.GOOGLE_CLIENT_ID!,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+      clientId: process.env.GOOGLE_CLIENT_ID || "demo-client-id",
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET || "demo-client-secret",
       authorization: {
         params: {
-          scope: "openid profile email https://www.googleapis.com/auth/classroom.courses.readonly https://www.googleapis.com/auth/classroom.rosters.readonly https://www.googleapis.com/auth/classroom.coursework.students https://www.googleapis.com/auth/classroom.coursework.me https://www.googleapis.com/auth/classroom.announcements.readonly",
+          scope: "openid profile email",
         },
       },
     }),
@@ -27,92 +27,34 @@ export const authOptions: AuthOptions = {
   },
   callbacks: {
     async signIn({ user, account, profile }) {
-      if (account?.provider === "google") {
-        try {
-          // Store Google ID for future reference
-          await prisma.user.upsert({
-            where: { email: user.email! },
-            update: {
-              googleId: account.providerAccountId,
-              name: user.name,
-              image: user.image,
-            },
-            create: {
-              email: user.email!,
-              name: user.name,
-              image: user.image,
-              googleId: account.providerAccountId,
-              role: "STUDENT", // Default role, can be changed by admin
-            },
-          })
-          return true
-        } catch (error) {
-          console.error("Error during sign in:", error)
-          return false
-        }
-      }
+      // Simplificado para desarrollo - siempre permitir
       return true
     },
-    async jwt({ token, user, account }) {
-      if (account && user) {
-        // Fetch user from database to get role and additional info
-        const dbUser = await prisma.user.findUnique({
-          where: { email: user.email! },
-        })
-
-        if (dbUser) {
-          token.role = dbUser.role
-          token.googleId = dbUser.googleId
-          token.userId = dbUser.id
-        }
+    async jwt({ token, user, account, profile }) {
+      // Simplificado - solo datos básicos
+      if (user) {
+        token.role = user.role || "STUDENT"
+        token.googleId = account?.providerAccountId || null
       }
       return token
     },
     async session({ session, token }) {
-      if (session?.user && token) {
-        session.user.id = token.userId as string
-        session.user.role = token.role as string
+      // Simplificado - pasar datos básicos
+      if (token && session.user) {
+        session.user.id = token.sub!
+        session.user.role = (token.role as string) || "STUDENT"
         session.user.googleId = token.googleId as string
       }
       return session
     },
   },
   events: {
-    async signIn({ user, account, profile }) {
-      // Log sign in activity
-      if (user.email) {
-        const dbUser = await prisma.user.findUnique({
-          where: { email: user.email },
-        })
-
-        if (dbUser) {
-          await prisma.activityLog.create({
-            data: {
-              userId: dbUser.id,
-              action: "LOGIN",
-              description: `User signed in with ${account?.provider || "unknown"} provider`,
-              metadata: {
-                provider: account?.provider,
-                ip: "unknown", // You can add IP tracking if needed
-              },
-            },
-          })
-        }
-      }
-    },
-    async signOut({ session, token }) {
-      // Log sign out activity
-      if (token?.userId) {
-        await prisma.activityLog.create({
-          data: {
-            userId: token.userId as string,
-            action: "LOGOUT",
-            description: "User signed out",
-          },
-        })
-      }
+    async signIn({ user, account, profile, isNewUser }) {
+      // Simplificado - sin logging complejo
+      console.log(`User signed in: ${user.email}`)
     },
   },
+  debug: process.env.NODE_ENV === "development",
 }
 
 const handler = NextAuth(authOptions)
